@@ -142,7 +142,7 @@ def alpha_body():
 <section><h2>Portfolios</h2>''' + figs(["alpha-sharpe", "alpha-dd"], two=True) + '''
 <div class="prose"><p>Ledoit-Wolf minimum variance helps only when selection is right. With negative-IC signals the concentration amplifies losses.</p></div></section>
 <section><h2>Look-ahead audit</h2>'''
-            + callout("The bug", "Signal weights used <code>ic.mean()</code>, a full-sample number that includes the future. The fix is <code>ic.shift(1).rolling(63).mean()</code>. The drop in maximum drawdown from -97% to -43% sizes the leak.")
+            + callout("The bug", "Signal weights used <code>ic.mean()</code>, a full-sample number that includes the future. The fix is <code>ic.shift(1).rolling(63).mean()</code>. A later audit (see CausalFrame) found the -97% to -43% change compares equal-weight with IC-weighted portfolios, so it does not size this leak. Under a five-day purge the IC-weighted Sharpe is -1.61.")
             + '''</section><section><h2>Plots from the repository</h2>'''
             + gallery([("alpha_signal_analysis.png", "Signal analysis"), ("alpha_ic_heatmap.png", "IC heatmap"),
                        ("alpha_portfolio_performance.png", "Portfolio performance"), ("alpha_regime_analysis.png", "Regime analysis")]) + '</section>')
@@ -167,6 +167,28 @@ def qsa_body():
 
 def mnist_body():
     return ('<section><div class="prose"><p>Related quantum work: First Place at the IBM Qiskit Fall Fest (Fall 2025) and Treasurer of the ASU Quantum Club. See the quantum stat arb report for a second, finance-oriented quantum project.</p></div></section>')
+
+
+def causal_body():
+    return (tiles([("My test split", "47/50", "canary recall, Wilson 95% [0.84, 0.98]; 0 of 15 clean controls flagged"),
+                   ("Independent corpus", "40/47", "canary; peekahead 41, futureleak 39; written by a separate agent"),
+                   ("Pre-registered hybrid", "Failed", "50/50 recall but 2 of 15 false alarms"),
+                   ("Autopsy IC fix", "-0.24 to -1.61", "Sharpe, repo lag vs 5-day purge"),
+                   ("Claims verified", "141/141", "numbers checked against result files")]) + '''
+<section><h2>What it is</h2><div class="prose"><p>CausalFrame checks whether a pandas feature or backtest function leaks future data. It perturbs rows after a cut date (NaN, a large shock, a shuffle, a blanked gap) and checks whether outputs at or before the cut change. A static AST linter, a cross-validation splitter check and an experimental runtime taint tracker sit alongside it.</p>
+<p>The counterfactual probe is not new. freqtrade, futureleak and peekahead use the same idea, and the write-up says so. The contribution is the measurement: seeded mutants, tricky clean controls, pre-registered hypotheses, confidence intervals, and a comparison with the public tools.</p></div></section>
+<section><h2>Benchmark on my own test split</h2><p class="sub">50 seeded leak mutants in seven classes and 15 clean controls built to look suspicious. The split was scored once, after the detectors were frozen.</p>
+<div class="prose"><p>The canary found 47 of 50 with no false alarms. A static AST baseline found 30 of 50 and flagged 2 controls. The pre-registered hybrid (static plus canary plus splitter) caught 50 of 50 but also flagged 2 clean controls, so the pre-registered false-positive criterion <b>failed</b>. A post-hoc canary-plus-splitter variant caught 50 of 50 with 0 false alarms; it is labelled post hoc. The canary misses were mostly down to which cut date was drawn: over 30 audit seeds its mean recall was 95.1%.</p></div>
+<div class="figs"><a href="@R@assets/img/detector_comparison.png" target="_blank" rel="noopener"><img src="@R@assets/img/detector_comparison.png" alt="Detector recall and false alarms on the test split" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>Independent held-out corpus</h2><p class="sub">A separate agent wrote 47 mutants and 15 controls without seeing the detectors. Third-party tools were run on the same code.</p>
+<div class="prose"><p>peekahead caught 41 of 47, the canary 40 and futureleak 39, all with zero false alarms. Static AST caught 21 with 6 of 15 false alarms. quant-backtest-guard caught 7 and qtype caught 3. On the 37 non-adversarial mutants the three counterfactual tools tied at 37 of 37. On the 10 hard class-H mutants they caught between 2 and 4. <b>This tool does not beat the published ones.</b> It matches them.</p></div>
+<div class="figs"><a href="@R@assets/img/heldout_comparison.png" target="_blank" rel="noopener"><img src="@R@assets/img/heldout_comparison.png" alt="Held-out corpus detector comparison" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>Runtime taint</h2><div class="prose"><p>The experimental tracker follows the latest source row behind every cell. It raises an explicit error on any operation it cannot follow, so coverage is low: on the held-out corpus it flagged 3 mutants and raised 43 explicit gaps, with one silent miss and no false alarms. Median overhead was about 2.2 times. It is a prototype, not a replacement for the canary.</p></div></section>
+<section><h2>Autopsy of my own alpha project</h2><p class="sub">The same audit run on the alpha factor research repository above.</p>
+<div class="prose"><p>The IC-weighted Sharpe is -1.07 with full-sample weights, -0.24 with the repo's one-day lag, and -1.61 with a five-day purge. The forward label spans five days, so a one-day lag is not enough. A point-in-time membership gate and partially recovered removed names move it to -1.25. Survivorship is reported as a bound from a partial reconstruction. Its net sign is not established, because the recovered set is itself survivor-biased. A filing-date check on an added ROA factor found a median 54-day lag between period end and filing, with no measurable effect.</p></div>
+<div class="figs"><a href="@R@assets/img/alpha_pit_waterfall.png" target="_blank" rel="noopener"><img src="@R@assets/img/alpha_pit_waterfall.png" alt="Alpha Sharpe across audit layers" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>Limits</h2>'''
+            + callout("Read this before citing the numbers", "The mutant corpora are partly written by me or by an agent, so recall measures coverage of those leak types, not leakage in the wild. The pre-registered hybrid failed its false-positive test. Every number in the repository is tied to a result file by a claims checker.", warn=True) + '</section>')
 
 
 PROJECTS = [
@@ -206,6 +228,12 @@ PROJECTS = [
          search="Alpha research on S&P 500 from 2015 to 2024: five sector-neutralized signals, IC-weighted combination, Ledoit-Wolf covariance and a look-ahead audit that quantifies the bias.",
          lead="A complete signal pipeline with the uncomfortable results kept in: one signal is clearly significant, three have the wrong sign, and the combined portfolio barely breaks even.",
          body=alpha_body),
+    dict(slug="causalframe", title="CausalFrame", kick="Research tooling / leakage detection", status="Finished, mixed result", repo="causalframe",
+         blurb="Runtime look-ahead detector and point-in-time audit, benchmarked against public tools, with failures reported.",
+         big="Canary 47/50, 0 false alarms; ties published tools", tags=["pandas", "Pre-registered", "Wilson CIs"],
+         search="CausalFrame: a counterfactual canary for look-ahead leakage in pandas pipelines, benchmarked on seeded mutants and an independent held-out corpus against public tools, plus a point-in-time audit of an alpha research repository.",
+         lead="A leakage detector built the way I wanted other people to build backtests: hypotheses written down first, a held-out corpus, public tools as baselines, and the pre-registered result that failed left in.",
+         body=causal_body),
     dict(slug="options-pricing", title="Options pricing", kick="Derivatives", status="Finished", repo="options-pricing",
          blurb="Black-Scholes, Monte Carlo exotics, Heston calibration and arbitrage checks on a live SPX volatility surface.",
          big="Heston via the Little Trap, Gil-Pelaez inversion", tags=["Heston", "Monte Carlo", "Implied vol"],
@@ -278,6 +306,7 @@ def home():
         ("pairs-trading", "Statistical arbitrage", "Kalman pairs trading, walk-forward, five look-ahead leaks closed", "Signal research"),
         ("execution-tca", "Execution TCA", "What trading costs, plus an interactive Almgren-Chriss trajectory", "Execution"),
         ("alpha-factor-research", "Alpha factor research", "Five S&amp;P 500 signals, most of which fail, with a bias audit", "Signal research"),
+        ("causalframe", "CausalFrame", "Look-ahead leakage detector benchmarked against public tools, with a point-in-time audit", "Research tooling"),
         ("options-pricing", "Options pricing", "Black-Scholes explorer, Heston calibration, arbitrage checks", "Derivatives"),
         ("quantum-stat-arb", "Quantum stat arb report", "Sourced assessment with one synthetic QUBO experiment", "Quantum"),
         ("quantum-mnist", "Data re-uploading classifier", "PennyLane circuit for MNIST; Qiskit Fall Fest first place", "Quantum"),
