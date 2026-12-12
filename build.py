@@ -46,7 +46,8 @@ def sde_body():
     return (tiles([("Solver vs exact LQ", "0.30%", "value error; control 0.65%"),
                    ("Liquidation control error", "5.5%", "after 30 iterations, vs closed form"),
                    ("Learned-drift cost", "0.711", "optimal 0.698, no-drift 0.758 (synthetic OU)"),
-                   ("Real-price test", "985", "overlapping windows, 2023 to 2026")]) + '''
+                   ("Real-price test", "985", "overlapping windows, 2023 to 2026"),
+                   ("From-scratch rebuild", "16 min", "29 of 29 claims verified")]) + '''
 <section><h2>Pipeline</h2><div class="prose"><ol>
 <li><b>Estimate.</b> A mean-field Bayesian neural network predicts drift and gives a posterior spread. A B-spline baseline and a Kalman-filter hedge ratio act as simpler rivals.</li>
 <li><b>Calibrate.</b> Posterior bands are rescaled and checked with conformal and adaptive conformal intervals.</li>
@@ -65,13 +66,17 @@ def sde_body():
             + figs(["sde-forest"])
             + callout("Reading the chart", "Every interval sits above zero, so every drift-aware policy costs slightly more than the control. Inside the fitted model the same drift information would save 0.011 if drift were real, and cost 0.040 if there were none. Against naive TWAP, the no-drift Almgren-Chriss policy is better by 0.186 [0.148, 0.232]. The execution model is worth using. The drift estimate is not.")
             + '''</section>
+<section><h2>Does it survive stress tests?</h2><p class="sub">Two things could have produced the result by accident: overlapping windows that make intervals look tighter than they are, and an assumed market-impact level.</p>'''
+            + figs(["sde-block", "sde-impact"])
+            + '''<div class="prose"><p>Resampling in blocks up to 40 days long, eight times the window length, leaves the interval clear of zero. Re-scoring the trained policies under impact from 0.5 to 4 times the baseline never turns the drift signal into a gain. At the heaviest impact the policies tie with the control. The heavier-impact result is a tie, not a reversal.</p></div></section>
 <section><h2>How the conclusion formed</h2>'''
             + timeline([("Noise floor", "Seed-to-seed solver error of 0.039 hid every effect, so differences of 0.01 were unmeasurable."),
                         ("Refinement", "Gradient descent through simulated paths cut the floor to about 0.002. This departs from the original paper's training scheme."),
                         ("Control arm", "A no-drift policy refined under zero drift isolates the drift effect from refinement itself."),
                         ("Result", "Drift-aware policies slightly worse than control on 2023 to 2026 data. Documented, not hidden.")])
             + '''</section>
-<section><h2>Caveats</h2><div class="prose"><ul><li>The robust drift here is a soft-threshold stand-in, not the exact KL-ball algorithm of the cited robust-control papers.</li><li>One pair and one liquidation horizon. The negative result is about this setup, not about drift in general.</li><li>Source papers are cited by arXiv ID in the README and are not redistributed.</li></ul></div></section>''')
+<section><h2>Reproducibility</h2><div class="prose"><p>One command rebuilds the result from raw prices: drift fit, Kalman signal, neural benchmark, policy training for two seeds, refinement, backtest and impact sweep. It takes about 16 minutes on a CPU, and all 29 headline numbers in the project's claims ledger match the rebuilt outputs, including the 0.0376 seed noise floor. Training is seeded and deterministic, so the match is exact. Each result file records the git commit, data checksums and seeds, and the checker fails if any claim drifts.</p></div></section>
+<section><h2>Caveats</h2><div class="prose"><ul><li>The robust drift here is a soft-threshold stand-in, not the exact KL-ball algorithm of the cited robust-control papers.</li><li>One pair and one liquidation horizon. The negative result is about this setup, not about drift in general.</li><li>Source papers are cited by arXiv ID in the README and are not redistributed.</li><li>The block bootstrap resamples windows only. It does not capture solver-seed variance (two seeds) or regimes outside 2023 to 2026.</li></ul></div></section>''')
 
 
 def lob_body():
