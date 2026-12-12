@@ -229,7 +229,7 @@ HEAD = '''<!DOCTYPE html>
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 @FONTS@
 <link rel="stylesheet" href="@R@assets/style.css"></head><body>
-<header class="top"><div class="wrap"><a class="brand" href="@R@index.html">Akshith Gandham</a><nav><a href="@R@index.html#projects">Projects</a><a href="@R@index.html#map">How they connect</a><a href="@R@index.html#research">Research</a></nav><button class="ghost" id="theme" type="button">Theme</button></div></header>
+<header class="top"><div class="wrap"><a class="brand" href="@R@index.html">Akshith Gandham</a><nav><a href="@R@index.html#finding">The result</a><a href="@R@index.html#projects">Other work</a><a href="@R@index.html#research">Research</a></nav><button class="ghost" id="theme" type="button">Theme</button></div></header>
 <main class="wrap">'''
 FOOT = '''</main>
 <footer><div class="wrap">Akshith Gandham, ASU. <a href="@GH@">GitHub</a> &middot; <a href="@LI@">LinkedIn</a>. Charts use committed results files; hover any chart for values and open its data table.</div></footer>
@@ -267,24 +267,36 @@ MAP = '''<div class="diagram"><svg viewBox="0 0 720 260" role="img" aria-label="
 
 def home():
     R = ""
-    f = PROJECTS[0]
-    ftags = "".join(f"<span>{t}</span>" for t in f["tags"])
-    feature = (f'<a class="card feature" href="projects/{f["slug"]}.html"><div><span class="kick">Featured &middot; {f["kick"]}</span><h3>{f["title"]}</h3>'
-               f'<p>{f["blurb"]}</p><div class="tags">{ftags}</div><div class="big">Every drift-aware policy cost slightly more than a no-drift control, with bootstrap intervals to show it.</div></div>'
-               f'<div data-chart="sde-forest"></div></a>')
-    cards = "".join(card(p, R) for p in PROJECTS[1:])
-    body = f'''<section class="hero"><div class="hero-grid"><div class="hero-text"><div class="eyebrow">Research notebook &middot; ASU Mathematics + Computer Science</div><h1>Quantitative research projects, with the negative results left in.</h1>
-<p class="lead">I study mathematics and computer science at Arizona State University (Barrett Honors, May 2028). These pages show what I built, the numbers it produced, and where it failed.</p>
-<div class="links"><a href="{GH}">GitHub</a><a href="{LI}">LinkedIn</a></div></div><div class="hero-fig"><div data-chart="lob-price"></div><p class="viz-note">Simulated from my order book engine. Hover for values.</p></div></div></section>
-<section id="projects"><h2>Projects</h2><p class="sub">Microstructure, signals, execution, derivatives, control and quantum. Every chart is interactive.</p><div class="grid">{feature}{cards}</div></section>
-<section id="map"><h2>How the projects connect</h2><p class="sub">The simulator underpins the market-making agent and the cost study. Stat arb is the strategy whose assumed costs get tested.</p>{MAP}</section>
+    rows = [
+        ("lob-simulator", "LOBsimulator", "Cython limit order book with informed and uninformed flow", "Market microstructure"),
+        ("rl-market-maker", "RL market maker", "PPO quoting agent against the Avellaneda-Stoikov closed form", "Reinforcement learning"),
+        ("pairs-trading", "Statistical arbitrage", "Kalman pairs trading, walk-forward, five look-ahead leaks closed", "Signal research"),
+        ("execution-tca", "Execution TCA", "What trading costs, plus an interactive Almgren-Chriss trajectory", "Execution"),
+        ("alpha-factor-research", "Alpha factor research", "Five S&amp;P 500 signals, most of which fail, with a bias audit", "Signal research"),
+        ("options-pricing", "Options pricing", "Black-Scholes explorer, Heston calibration, arbitrage checks", "Derivatives"),
+        ("quantum-stat-arb", "Quantum stat arb report", "Sourced assessment with one synthetic QUBO experiment", "Quantum"),
+        ("quantum-mnist", "Data re-uploading classifier", "PennyLane circuit for MNIST; Qiskit Fall Fest first place", "Quantum"),
+    ]
+    rowhtml = "".join(f'<a class="row" href="projects/{a}.html"><span class="rk">{d}</span><span class="rn">{b}</span><span class="rd">{c}</span><span class="ra">&rarr;</span></a>' for a, b, c, d in rows)
+    body = f'''<section class="hero"><div class="hero-grid"><div class="hero-text"><div class="eyebrow">Flagship project &middot; SDE risk pipeline</div>
+<h1>I tested whether drift forecasts improve trade execution. They do not.</h1>
+<p class="lead">Bayesian drift estimates fed a neural optimal-control solver for liquidating a two-asset book on real prices. Against a control that differed only in the drift input, every drift-aware policy cost more. I am Akshith Gandham, a math and CS student at ASU, and this is how I know.</p>
+<div class="links"><a href="projects/sde-risk-pipeline.html">Read the full result</a><a href="{GH}/sde-risk-pipeline">Source</a></div></div>
+<div class="hero-fig"><div data-chart="sde-forest"></div><p class="viz-note">Every interval sits right of zero: extra cost compared with a no-drift control.</p></div></div></section>
+<section id="finding"><h2>How the result was earned</h2><p class="sub">A negative result is only worth reporting if the pipeline underneath it is trustworthy. Each stage was checked against something known.</p>
+<div class="steps">
+<div class="step"><span class="sn">1</span><h3>Estimates are calibrated</h3><p>The Bayesian network started overconfident (27% coverage of 95% bands). After rescaling, coverage was 95%. Real-price intervals were checked with conformal calibration.</p><b>94.6 to 96.7%</b></div>
+<div class="step"><span class="sn">2</span><h3>The solver is right</h3><p>A neural HJB solver was scored against closed forms. Building in the known structure of the value function cut liquidation control error from 77% to 5.5%.</p><b>5.5% error</b></div>
+<div class="step"><span class="sn">3</span><h3>Noise is removed first</h3><p>Seed noise of 0.039 was larger than any effect. Policy refinement through simulated paths cut it to about 0.002 before any comparison was made.</p><b>0.039 to 0.002</b></div>
+<div class="step"><span class="sn">4</span><h3>The control isolates drift</h3><p>The comparison policy was refined the same way under zero drift, over 985 test windows with block-bootstrap intervals. Only the drift input differs.</p><b>+0.012 cost [+0.005, +0.019]</b></div>
+</div></section>
+<section id="projects"><h2>Other work</h2><p class="sub">Supporting projects across microstructure, signals, execution and derivatives. The simulator feeds the market-making agent and the cost study.</p><div class="rows">{rowhtml}</div></section>
 <section id="research"><h2>Research and recognition</h2><div class="prose"><ul>
 <li>First Place, IBM Qiskit Fall Fest (Fall 2025). Treasurer, ASU Quantum Club.</li>
 <li>Research on equivariant Nash equilibria.</li>
-<li>Research on redesigning public research in a competitive funding environment.</li></ul></div></section>'''
-    return page("Akshith Gandham | Quantitative research portfolio",
-                "Portfolio of quantitative research projects: limit order book simulation, reinforcement-learning market making, statistical arbitrage, execution cost analysis, alpha research, options pricing and a stochastic control pipeline with an honest negative result.",
-                body, R)
+<li>Research on redesigning public research in a competitive funding environment.</li></ul></div>
+<div class="links"><a href="{GH}">GitHub</a><a href="{LI}">LinkedIn</a></div></section>'''
+    return page("Akshith Gandham | I tested whether drift forecasts improve execution", "Quantitative research portfolio led by a stochastic control pipeline: Bayesian drift estimates fed a neural optimal-liquidation solver on real prices, and a controlled comparison showed no benefit. Supporting projects in microstructure, signals, execution and derivatives.", body, R)
 
 
 def proj(i):
