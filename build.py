@@ -1,0 +1,308 @@
+import os, html
+
+GH = "https://github.com/Akshith-Gandham"
+LI = "https://www.linkedin.com/in/akshith-gandham-4a0647354/"
+FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">'
+
+
+def tiles(items, small=False):
+    cls = "tiles small" if small else "tiles"
+    out = "".join(f'<div class="tile"><span class="tl">{a}</span><span class="tv">{b}</span><span class="tn">{c}</span></div>' for a, b, c in items)
+    return f'<div class="{cls}">{out}</div>'
+
+
+def figs(ids, two=False):
+    inner = "".join(f'<div data-chart="{i}"></div>' for i in ids)
+    return f'<div class="figs{" two" if two else ""}">{inner}</div>'
+
+
+def gallery(items):
+    return '<div class="gallery">' + "".join(
+        f'<a href="@R@assets/img/{f}" target="_blank" rel="noopener"><img src="@R@assets/img/{f}" alt="{html.escape(c)}" loading="lazy"><span>{c}</span></a>'
+        for f, c in items) + "</div>"
+
+
+def callout(title, body, warn=False):
+    return f'<div class="callout{" warn" if warn else ""}"><b>{title}</b>{body}</div>'
+
+
+def timeline(items):
+    return '<ul class="timeline">' + "".join(f"<li><b>{a}</b><span>{b}</span></li>" for a, b in items) + "</ul>"
+
+
+WF = '''<div class="diagram"><svg viewBox="0 0 720 150" role="img" aria-label="Walk-forward folds: 252 day formation window followed by 63 day trading window, rolled forward 63 days">
+<g font-size="12">
+<rect x="10" y="20" width="360" height="26" rx="4" fill="var(--s1)" opacity=".85"/><text x="190" y="37" text-anchor="middle" style="fill:#fff">Fold 1 formation, 252 days</text>
+<rect x="374" y="20" width="90" height="26" rx="4" fill="var(--s2)"/><text x="419" y="37" text-anchor="middle" style="fill:#fff">trade 63</text>
+<rect x="100" y="58" width="360" height="26" rx="4" fill="var(--s1)" opacity=".85"/><text x="280" y="75" text-anchor="middle" style="fill:#fff">Fold 2 formation</text>
+<rect x="464" y="58" width="90" height="26" rx="4" fill="var(--s2)"/><text x="509" y="75" text-anchor="middle" style="fill:#fff">trade 63</text>
+<rect x="190" y="96" width="360" height="26" rx="4" fill="var(--s1)" opacity=".85"/><text x="370" y="113" text-anchor="middle" style="fill:#fff">Fold 3 formation</text>
+<rect x="554" y="96" width="90" height="26" rx="4" fill="var(--s2)"/><text x="599" y="113" text-anchor="middle" style="fill:#fff">trade 63</text>
+<text x="10" y="144" style="fill:var(--ink2)">Cointegration is re-tested, sigma_z recalibrated and the Kalman state reset at the start of every fold.</text>
+</g></svg></div>'''
+
+
+def sde_body():
+    return (tiles([("Solver vs exact LQ", "0.30%", "value error; control 0.65%"),
+                   ("Liquidation control error", "5.5%", "after 30 iterations, vs closed form"),
+                   ("Learned-drift cost", "0.711", "optimal 0.698, no-drift 0.758 (synthetic OU)"),
+                   ("Real-price test", "985", "overlapping windows, 2023 to 2026")]) + '''
+<section><h2>Pipeline</h2><div class="prose"><ol>
+<li><b>Estimate.</b> A mean-field Bayesian neural network predicts drift and gives a posterior spread. A B-spline baseline and a Kalman-filter hedge ratio act as simpler rivals.</li>
+<li><b>Calibrate.</b> Posterior bands are rescaled and checked with conformal and adaptive conformal intervals.</li>
+<li><b>Control.</b> A GPI-PINN actor-critic solves the HJB equation for a two-asset Almgren-Chriss liquidation, then policy refinement through simulated paths removes seed noise.</li>
+<li><b>Backtest.</b> The EWA/EWC pair was picked on training data only. 985 overlapping five-day windows are scored with block-bootstrap intervals.</li>
+</ol></div></section>
+<section><h2>Does the network estimate honestly?</h2><p class="sub">With a small weight on the KL term the Bayesian network is overconfident. Rescaling its spread restores coverage.</p>'''
+            + figs(["sde-kappa", "sde-cov"]) + '''
+<div class="prose"><p>After rescaling, the 95% bands on the synthetic problem cover 94.6%, 96.7% and 95.3% across three runs. On real prices, fixed Gaussian intervals over-cover at 97.0% (width 3.23), while rolling and adaptive conformal sit near 89.6% with widths of about 2.33.</p></div></section>
+<section><h2>Can the solver be trusted?</h2><p class="sub">Both benchmarks have a closed-form answer, so the neural solver can be scored against it.</p>'''
+            + figs(["sde-lq", "sde-solver"]) + '''
+<div class="prose"><p>A plain network reached only 77% control error on liquidation. Building the known structure V = -q*r + W(t, z, q) into the networks cut it to 13% at 12 iterations and 5.5% at 30.</p></div></section>
+<section><h2>Is there a signal to exploit?</h2><p class="sub">The Kalman hedge-ratio signal is faint and unstable across years.</p>'''
+            + figs(["sde-r2"], two=True) + '''</section>
+<section><h2>The real-price result</h2><p class="sub">Each policy is compared with a no-drift policy refined the same way, so only the drift information differs.</p>'''
+            + figs(["sde-forest"])
+            + callout("Reading the chart", "Every interval sits above zero, so every drift-aware policy costs slightly more than the control. Inside the fitted model the same drift information would save 0.011 if drift were real, and cost 0.040 if there were none. Against naive TWAP, the no-drift Almgren-Chriss policy is better by 0.186 [0.148, 0.232]. The execution model is worth using. The drift estimate is not.")
+            + '''</section>
+<section><h2>How the conclusion formed</h2>'''
+            + timeline([("Noise floor", "Seed-to-seed solver error of 0.039 hid every effect, so differences of 0.01 were unmeasurable."),
+                        ("Refinement", "Gradient descent through simulated paths cut the floor to about 0.002. This departs from the original paper's training scheme."),
+                        ("Control arm", "A no-drift policy refined under zero drift isolates the drift effect from refinement itself."),
+                        ("Result", "Drift-aware policies slightly worse than control on 2023 to 2026 data. Documented, not hidden.")])
+            + '''</section>
+<section><h2>Caveats</h2><div class="prose"><ul><li>The robust drift here is a soft-threshold stand-in, not the exact KL-ball algorithm of the cited robust-control papers.</li><li>One pair and one liquidation horizon. The negative result is about this setup, not about drift in general.</li><li>Source papers are cited by arXiv ID in the README and are not redistributed.</li></ul></div></section>''')
+
+
+def lob_body():
+    return (tiles([("Steps simulated", "50,000", "one default run"), ("Final P&L", "508", "Avellaneda-Stoikov, mark-to-market"),
+                   ("Informed drift, 1000 steps", "0.060", "uninformed: -0.032"), ("Cancel cost", "O(1)", "doubly linked list per price level")]) + '''
+<section><h2>Design</h2><div class="prose"><ul>
+<li>Integer tick prices avoid floating-point equality bugs in the book.</li>
+<li>Two flow types: noise traders and informed traders who know the true price direction. The informed fraction sets adverse selection intensity.</li>
+<li>Agents: Avellaneda-Stoikov market maker (inventory-adjusted reservation price, optimal half-spread), a naive fixed-spread maker, and a Kyle informed trader used to estimate price impact.</li>
+</ul></div></section>
+<section><h2>One run</h2><p class="sub">Hover for values. Each chart has a data table underneath.</p>'''
+            + figs(["lob-price", "lob-inv", "lob-pnl", "lob-adverse"]) + '''</section>
+<section><h2>Plots from the repository</h2>'''
+            + gallery([("lob_prices.png", "Mid price against true price"), ("lob_inventory.png", "Inventory over time"), ("lob_pnl.png", "P&amp;L over time"),
+                       ("lob_spread.png", "Quoted spread"), ("lob_adverse_selection.png", "Adverse selection by horizon")])
+            + '</section><section>' + callout("Data note", "Charts use the committed results files, so numbers here come from those files and may differ from rounded figures quoted in older notes.", warn=True) + '</section>')
+
+
+def rl_body():
+    return (tiles([("Mean final P&L", "31.8", "A-S: 24.4"), ("Std of final P&L", "1.1", "A-S: 11.8"),
+                   ("Mean |inventory|", "0.4", "A-S: 16.4"), ("Training", "2M steps", "8 parallel environments")]) + '''
+<section><h2>Setup</h2><div class="prose"><ul>
+<li>State: mid change, order imbalance, normalized inventory, time remaining, spread.</li>
+<li>Action: bid and ask offset in ticks, six choices each.</li>
+<li>Reward: change in mark-to-market P&amp;L minus a quadratic inventory penalty. Episode ends at |inventory| above 20 or at the horizon.</li>
+<li>Baseline uses the exact A-S formulas under arithmetic Brownian motion, since GBM would break the closed form.</li>
+</ul></div></section>
+<section><h2>Training curve</h2>''' + figs(["rl-curve"]) + '''</section>
+<section><h2>Against Avellaneda-Stoikov</h2>'''
+            + figs(["rl-pnl", "rl-std", "rl-inv", "rl-sharpe"], two=True)
+            + callout("What explains the gap", "A-S offsets are continuous and get rounded to a six-tick action grid, which blunts its inventory skew. The agent learns to work within the grid. This is a statement about discretization, not a claim that learning beats the closed form in general.")
+            + callout("Chart note", "The training curve is evaluation-episode reward. It is not the same quantity as final P&amp;L in the bar charts.", warn=True) + '</section>')
+
+
+def pairs_body():
+    return (tiles([("Net Sharpe", "~1.01", "EWA/EWC, 2010 to 2024, 5 bps"), ("Round trips", "~26", "over the period"),
+                   ("Hit rate", "~77%", ""), ("Breakeven cost", "~17 bps", "per round trip")]) + '''
+<section><h2>Walk-forward design</h2><p class="sub">252-day formation windows, 63-day trading windows, rolled by 63 days.</p>''' + WF + '''</section>
+<section><h2>Five leaks closed</h2>'''
+            + timeline([("1. Z-score scale", "Uses the formation-window sigma_z, never the full sample."), ("2. Cointegration test", "Run on the formation window only."),
+                        ("3. OU parameters", "Frozen during trading and used as diagnostics."), ("4. Signal timing", "Positions shifted one day: signal at t-1, return at t."),
+                        ("5. Filter state", "Kalman state resets at every fold boundary.")]) + '''</section>
+<section><h2>Method notes</h2><div class="prose"><ul><li>Engle-Granger tests run inside sector buckets (financials, energy, commodity ETFs), which avoids the multiple-testing inflation of all-against-all screening.</li><li>Calibrating sigma_z on the formation window matters. Without it the z-score never reaches the entry thresholds.</li><li>The 5 bps cost assumption is tested in the Execution TCA project.</li></ul></div></section>''')
+
+
+def tca_body():
+    return (tiles([("Std vs TWAP", "3.5x lower", "1000 shares, 10 intervals, 50 sims"), ("Mean cost vs TWAP", "2.2x higher", "the price of lower risk"),
+                   ("Kyle lambda", "6x", "from 10% to 80% informed flow"), ("Decomposition", "3 parts", "spread, timing, impact")]) + '''
+<section><h2>Try the trajectory</h2><p class="sub">Move the risk aversion. The optimal schedule front-loads as aversion grows and flattens to TWAP as it falls to zero.</p><div class="demo" id="demo-ac"></div>
+<div class="prose"><p><code>x(t) = X * sinh(k(T-t)) / sinh(kT)</code> with <code>k = sqrt(lambda sigma^2 / eta)</code>. TWAP is the lambda to 0 limit and immediate execution is lambda to infinity. Each point on the frontier is Pareto-optimal.</p></div></section>
+<section><h2>Three pillars</h2><div class="prose"><ol>
+<li><b>Post-trade analysis.</b> Perold implementation shortfall split into spread cost, timing cost and an impact residual.</li>
+<li><b>Impact models.</b> Kyle linear impact calibrated from simulated order flow, a square-root law, and the Almgren-Chriss permanent plus temporary split.</li>
+<li><b>Optimal execution.</b> Monte Carlo comparison of TWAP, VWAP and the Almgren-Chriss schedule on the LOB simulator.</li>
+</ol></div></section>''')
+
+
+def alpha_body():
+    return (tiles([("Best signal", "Reversal 1m", "IC +0.010, t = 3.71"), ("Worst signal", "Vol-adj mom.", "IC -0.015, t = -5.25"),
+                   ("IC-weighted Sharpe", "-0.23", "annual return +1.0%"), ("Bias found", "1", "full-sample IC used as weight")]) + '''
+<section><h2>Signals</h2><p class="sub">Winsorized at 5/95, ranked cross-sectionally, then demeaned within GICS sector.</p>''' + figs(["alpha-ic"]) + '''
+<div class="prose"><p>Low volatility has negative IC in both bull (-0.006) and bear (-0.032) regimes, which points to crowding from smart-beta funds after 2015 more than a single-regime story.</p></div></section>
+<section><h2>Portfolios</h2>''' + figs(["alpha-sharpe", "alpha-dd"], two=True) + '''
+<div class="prose"><p>Ledoit-Wolf minimum variance helps only when selection is right. With negative-IC signals the concentration amplifies losses.</p></div></section>
+<section><h2>Look-ahead audit</h2>'''
+            + callout("The bug", "Signal weights used <code>ic.mean()</code>, a full-sample number that includes the future. The fix is <code>ic.shift(1).rolling(63).mean()</code>. The drop in maximum drawdown from -97% to -43% sizes the leak.")
+            + '''</section><section><h2>Plots from the repository</h2>'''
+            + gallery([("alpha_signal_analysis.png", "Signal analysis"), ("alpha_ic_heatmap.png", "IC heatmap"),
+                       ("alpha_portfolio_performance.png", "Portfolio performance"), ("alpha_regime_analysis.png", "Regime analysis")]) + '</section>')
+
+
+def options_body():
+    return (tiles([("Models", "BS, MC, Heston", ""), ("Paths", "100k x 252", "European, Asian, down-and-out"),
+                   ("Surface", "8 expiries", "1 week to 2 years, SPX"), ("Arbitrage tests", "2", "calendar and butterfly")]) + '''
+<section><h2>Black-Scholes explorer</h2><p class="sub">Runs in your browser with the standard closed-form formulas.</p><div class="demo" id="demo-bs"></div></section>
+<section><h2>Beyond Black-Scholes</h2><div class="prose"><ul>
+<li><b>Heston.</b> The Little Heston Trap formulation avoids branch-cut jumps in the complex log. Gil-Pelaez inversion prices all strikes of a maturity in one vectorized pass. Calibration minimizes price error rather than IV error to avoid double-inversion noise.</li>
+<li><b>Calendar arbitrage.</b> Total variance IV^2 * T must not decrease with maturity.</li>
+<li><b>Butterfly arbitrage.</b> Weighted convexity check for uneven strikes, flagged only above 2% of the middle price, roughly twice the SPX bid-ask spread, to filter mid-price noise.</li>
+</ul></div></section>''')
+
+
+def qsa_body():
+    return (tiles([("Sources", "27", "evidence snapshot Oct 2026"), ("Claims tracked", "23", ""), ("Directions", "6", ""), ("Experiment", "EXP-SYN-001", "20 instances")]) + '''
+<section><h2>What was verified</h2><div class="prose"><p>A basket-selection problem was encoded as a QUBO and as an Ising model. On 20 synthetic instances, exact enumeration, MILP, a greedy heuristic and simulated annealing agree, and the two mappings were checked against each other.</p></div>'''
+            + callout("Scope", "No financial data, backtest or quantum simulation was used. This shows the formulation is correct, not that quantum hardware offers an advantage.", warn=True) + '</section>')
+
+
+def mnist_body():
+    return ('<section><div class="prose"><p>Related quantum work: First Place at the IBM Qiskit Fall Fest (Fall 2025) and Treasurer of the ASU Quantum Club. See the quantum stat arb report for a second, finance-oriented quantum project.</p></div></section>')
+
+
+PROJECTS = [
+    dict(slug="sde-risk-pipeline", title="SDE risk pipeline", kick="Stochastic control / Bayesian ML", status="Finished, negative result", repo="sde-risk-pipeline",
+         blurb="Posterior drift estimates feeding a learned optimal-liquidation policy. The honest finding: the drift information does not pay for itself on real prices.",
+         big="Extra cost vs no-drift control: +0.012 [+0.005, +0.019]", tags=["PyTorch", "Bayesian NN", "HJB / PINN", "Conformal"],
+         search="Pipeline that combines a Bayesian neural drift estimator, a GPI-PINN solver for Hamilton-Jacobi-Bellman control and Almgren-Chriss liquidation on real ETF prices. Reports a negative result with bootstrap intervals.",
+         lead="Three recent papers combined into one risk pipeline: estimate drift with a Bayesian network, quantify its uncertainty, and use it inside a neural solver for optimal liquidation of a two-asset book. The question was whether drift information improves execution on real data. With proper controls, it does not.",
+         body=sde_body),
+    dict(slug="lob-simulator", title="LOBsimulator", kick="Market microstructure", status="Finished", repo="lob-simulator",
+         blurb="A limit order book with a Cython matching engine, informed and uninformed flow, and market-making agents that expose adverse selection.",
+         big="Informed fills move the mid 0.060 at 1000 steps", tags=["Cython", "Python", "Microstructure"],
+         search="Limit order book simulator with a Cython matching engine, price-time priority, Poisson order flow with informed and uninformed traders and Avellaneda-Stoikov market making. Charts from a 50,000-step run.",
+         lead="The foundation for two other projects. A price-time-priority matching engine in Cython, Poisson order flow from noise traders and informed traders, and pluggable agents so market-making ideas can be tested against realistic adverse selection.",
+         body=lob_body),
+    dict(slug="rl-market-maker", title="RL market maker", kick="Reinforcement learning", status="Finished", repo="rl-market-maker",
+         blurb="PPO agent trained to quote in the LOB simulator, benchmarked against the Avellaneda-Stoikov closed form.",
+         big="Std of final P&amp;L 1.1 vs 11.8", tags=["PPO", "Gymnasium", "Stable-Baselines3"],
+         search="PPO market-making agent trained for 2 million steps in a limit order book environment and compared with the Avellaneda-Stoikov analytical solution on P&L, risk and inventory.",
+         lead="A PPO agent learns bid and ask offsets in the LOB environment and is compared with the analytical Avellaneda-Stoikov policy under identical conditions.",
+         body=rl_body),
+    dict(slug="pairs-trading", title="Statistical arbitrage", kick="Signal research", status="Finished", repo="pairs-trading",
+         blurb="Kalman-filter pairs trading on cointegrated ETFs with a walk-forward design that closes five look-ahead leaks.",
+         big="Net Sharpe ~1.01, breakeven cost ~17 bps", tags=["Kalman filter", "Cointegration", "Walk-forward"],
+         search="Pairs trading on EWA and EWC with a Kalman-filter dynamic hedge ratio, Engle-Granger screening inside sector buckets, walk-forward validation and five documented look-ahead fixes.",
+         lead="A pairs strategy where the hedge ratio adapts through a Kalman filter instead of staying fixed at an OLS estimate, built so that every number is out of sample.",
+         body=pairs_body),
+    dict(slug="execution-tca", title="Execution TCA", kick="Execution / transaction costs", status="Finished", repo="execution-tca",
+         blurb="Measures what trading costs: implementation shortfall, market impact calibration and the Almgren-Chriss frontier.",
+         big="3.5x lower std than TWAP at 2.2x the mean cost", tags=["Almgren-Chriss", "Kyle lambda", "Implementation shortfall"],
+         search="Transaction cost analysis and optimal execution with implementation shortfall decomposition, Kyle lambda calibration, a square-root impact law and an interactive Almgren-Chriss trajectory.",
+         lead="The statistical arbitrage project assumes a flat 5 bps cost. This project asks what the order book says it costs, and what the best way to trade is.",
+         body=tca_body),
+    dict(slug="alpha-factor-research", title="Alpha factor research", kick="Signal research", status="Finished", repo="alpha-factor-research",
+         blurb="Five equity signals on the S&amp;P 500, 2015 to 2024. Most of them fail, and the write-up says so.",
+         big="Look-ahead fix: max drawdown -97% to -43%", tags=["pandas", "Ledoit-Wolf", "Sector neutral"],
+         search="Alpha research on S&P 500 from 2015 to 2024: five sector-neutralized signals, IC-weighted combination, Ledoit-Wolf covariance and a look-ahead audit that quantifies the bias.",
+         lead="A complete signal pipeline with the uncomfortable results kept in: one signal is clearly significant, three have the wrong sign, and the combined portfolio barely breaks even.",
+         body=alpha_body),
+    dict(slug="options-pricing", title="Options pricing", kick="Derivatives", status="Finished", repo="options-pricing",
+         blurb="Black-Scholes, Monte Carlo exotics, Heston calibration and arbitrage checks on a live SPX volatility surface.",
+         big="Heston via the Little Trap, Gil-Pelaez inversion", tags=["Heston", "Monte Carlo", "Implied vol"],
+         search="Derivatives pricing toolkit: Black-Scholes with Greeks and implied volatility, Monte Carlo for Asian and barrier options, Heston calibration and calendar and butterfly arbitrage detection. Includes an interactive explorer.",
+         lead="End-to-end pricing from the closed form to a calibrated stochastic-volatility model, with arbitrage checks that decide whether a market surface is usable.",
+         body=options_body),
+    dict(slug="quantum-stat-arb", title="Quantum stat arb research", kick="Quantum / research report", status="Research package", repo=None,
+         blurb="A sourced assessment of where quantum methods could matter for statistical arbitrage, with one verified synthetic experiment.",
+         big="20 synthetic instances, all solvers agree", tags=["QUBO", "Ising", "Research"],
+         search="Research report on quantum approaches to statistical arbitrage with 27 sources, 23 claims and six directions. One synthetic basket-selection experiment checks QUBO and Ising mappings against exact solvers.",
+         lead="A literature-grounded report, not a trading result. It maps which parts of a stat arb workflow could be cast as optimization problems for quantum hardware and tests one such mapping on synthetic data.",
+         body=qsa_body),
+    dict(slug="quantum-mnist", title="Data re-uploading classifier", kick="Quantum machine learning", status="Resume entry", repo=None,
+         blurb="Data re-uploading circuit built in PennyLane to classify MNIST digits.",
+         big="IBM Qiskit Fall Fest first place, Fall 2025", tags=["PennyLane", "Quantum ML"],
+         search="Quantum data re-uploading classifier for MNIST in PennyLane, plus quantum club leadership and a first-place finish at the IBM Qiskit Fall Fest 2025.",
+         lead="A variational quantum classifier that re-encodes the input at several layers of the circuit. Described from the resume entry; the code is not part of this site.",
+         body=mnist_body),
+]
+
+HEAD = '''<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@TITLE@</title>
+<meta name="claude:search" content="@SEARCH@">
+<meta name="description" content="@SEARCH@">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+@FONTS@
+<link rel="stylesheet" href="@R@assets/style.css"></head><body>
+<header class="top"><div class="wrap"><a class="brand" href="@R@index.html">Akshith Gandham</a><nav><a href="@R@index.html#projects">Projects</a><a href="@R@index.html#map">How they connect</a><a href="@R@index.html#research">Research</a></nav><button class="ghost" id="theme" type="button">Theme</button></div></header>
+<main class="wrap">'''
+FOOT = '''</main>
+<footer><div class="wrap">Akshith Gandham, ASU. <a href="@GH@">GitHub</a> &middot; <a href="@LI@">LinkedIn</a>. Charts use committed results files; hover any chart for values and open its data table.</div></footer>
+<script src="@R@assets/data/generated.js"></script><script src="@R@assets/data/curated.js"></script><script src="@R@assets/charts.js"></script><script src="@R@assets/demos.js"></script><script src="@R@assets/site.js"></script>
+</body></html>'''
+
+
+def page(title, search, body, R):
+    out = HEAD + body + FOOT
+    out = out.replace("@TITLE@", html.escape(title)).replace("@SEARCH@", html.escape(search, quote=True))
+    out = out.replace("@FONTS@", FONTS).replace("@GH@", GH).replace("@LI@", LI)
+    return out.replace("@R@", R)
+
+
+def card(p, R):
+    tags = "".join(f"<span>{t}</span>" for t in p["tags"])
+    return (f'<a class="card" href="{R}projects/{p["slug"]}.html"><span class="kick">{p["kick"]}</span><h3>{p["title"]}</h3>'
+            f'<p>{p["blurb"]}</p><div class="tags">{tags}</div><div class="big">{p["big"]}</div><span class="status">{p["status"]}</span></a>')
+
+
+MAP = '''<div class="diagram"><svg viewBox="0 0 720 260" role="img" aria-label="Project dependency map">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink2)"/></marker></defs>
+<g stroke="var(--ink2)" stroke-width="1.5" fill="none" marker-end="url(#ar)"><path d="M190 50H298"/><path d="M190 62L298 128"/><path d="M190 140H298"/></g>
+<g font-size="13">
+<rect x="20" y="25" width="170" height="50" rx="8" fill="var(--surface)" stroke="var(--s1)" stroke-width="2"/><text x="105" y="55" text-anchor="middle">LOB simulator</text>
+<rect x="20" y="115" width="170" height="50" rx="8" fill="var(--surface)" stroke="var(--s2)" stroke-width="2"/><text x="105" y="145" text-anchor="middle">Statistical arbitrage</text>
+<rect x="300" y="25" width="190" height="50" rx="8" fill="var(--surface)" stroke="var(--s3)" stroke-width="2"/><text x="395" y="55" text-anchor="middle">RL market maker</text>
+<rect x="300" y="115" width="190" height="50" rx="8" fill="var(--surface)" stroke="var(--s7)" stroke-width="2"/><text x="395" y="145" text-anchor="middle">Execution TCA</text>
+<rect x="540" y="25" width="160" height="50" rx="8" fill="var(--surface)" stroke="var(--axis)" stroke-width="2"/><text x="620" y="55" text-anchor="middle">Alpha factors</text>
+<rect x="540" y="95" width="160" height="50" rx="8" fill="var(--surface)" stroke="var(--axis)" stroke-width="2"/><text x="620" y="125" text-anchor="middle">Options pricing</text>
+<rect x="540" y="165" width="160" height="50" rx="8" fill="var(--surface)" stroke="var(--axis)" stroke-width="2"/><text x="620" y="195" text-anchor="middle">SDE risk pipeline</text>
+<text x="20" y="250" style="fill:var(--ink2)" font-size="12">Arrows: the simulator feeds the RL agent and the cost study; stat arb feeds the cost study. Grey boxes stand alone.</text>
+</g></svg></div>'''
+
+
+def home():
+    R = ""
+    f = PROJECTS[0]
+    ftags = "".join(f"<span>{t}</span>" for t in f["tags"])
+    feature = (f'<a class="card feature" href="projects/{f["slug"]}.html"><div><span class="kick">Featured &middot; {f["kick"]}</span><h3>{f["title"]}</h3>'
+               f'<p>{f["blurb"]}</p><div class="tags">{ftags}</div><div class="big">Every drift-aware policy cost slightly more than a no-drift control, with bootstrap intervals to show it.</div></div>'
+               f'<div data-chart="sde-forest"></div></a>')
+    cards = "".join(card(p, R) for p in PROJECTS[1:])
+    body = f'''<section class="hero"><div class="hero-grid"><div class="hero-text"><div class="eyebrow">Research notebook &middot; ASU Mathematics + Computer Science</div><h1>Quantitative research projects, with the negative results left in.</h1>
+<p class="lead">I study mathematics and computer science at Arizona State University (Barrett Honors, May 2028). These pages show what I built, the numbers it produced, and where it failed.</p>
+<div class="links"><a href="{GH}">GitHub</a><a href="{LI}">LinkedIn</a></div></div><div class="hero-fig"><div data-chart="lob-price"></div><p class="viz-note">Simulated from my order book engine. Hover for values.</p></div></div></section>
+<section id="projects"><h2>Projects</h2><p class="sub">Microstructure, signals, execution, derivatives, control and quantum. Every chart is interactive.</p><div class="grid">{feature}{cards}</div></section>
+<section id="map"><h2>How the projects connect</h2><p class="sub">The simulator underpins the market-making agent and the cost study. Stat arb is the strategy whose assumed costs get tested.</p>{MAP}</section>
+<section id="research"><h2>Research and recognition</h2><div class="prose"><ul>
+<li>First Place, IBM Qiskit Fall Fest (Fall 2025). Treasurer, ASU Quantum Club.</li>
+<li>Research on equivariant Nash equilibria.</li>
+<li>Research on redesigning public research in a competitive funding environment.</li></ul></div></section>'''
+    return page("Akshith Gandham | Quantitative research portfolio",
+                "Portfolio of quantitative research projects: limit order book simulation, reinforcement-learning market making, statistical arbitrage, execution cost analysis, alpha research, options pricing and a stochastic control pipeline with an honest negative result.",
+                body, R)
+
+
+def proj(i):
+    p = PROJECTS[i]
+    R = "../"
+    repo = f'<a href="{GH}/{p["repo"]}">Source on GitHub</a>' if p["repo"] else ""
+    prev = PROJECTS[i - 1] if i > 0 else None
+    nxt = PROJECTS[i + 1] if i + 1 < len(PROJECTS) else None
+    pn = ('<div class="pn">' + (f'<a href="{prev["slug"]}.html">&larr; {prev["title"]}</a>' if prev else "<span></span>")
+          + (f'<a href="{nxt["slug"]}.html">{nxt["title"]} &rarr;</a>' if nxt else "<span></span>") + "</div>")
+    body = (f'<div class="page-head"><div class="crumb"><a href="../index.html">Portfolio</a> / {p["title"]}</div><h1>{p["title"]}</h1>'
+            f'<p class="lead">{p["lead"]}</p><div class="links">{repo}</div></div>' + p["body"]() + pn)
+    return page(p["title"] + " | Akshith Gandham", p["search"], body, R)
+
+
+if __name__ == "__main__":
+    open("index.html", "w", encoding="utf-8").write(home())
+    os.makedirs("projects", exist_ok=True)
+    for i, p in enumerate(PROJECTS):
+        open(f"projects/{p['slug']}.html", "w", encoding="utf-8").write(proj(i))
+    print("built", len(PROJECTS) + 1, "pages")
