@@ -194,6 +194,25 @@ def causal_body():
             + callout("Read this before citing the numbers", "The mutant corpora are partly written by me or by an agent, so recall measures coverage of those leak types, not leakage in the wild. The pre-registered hybrid failed its false-positive test. Every number in the repository is tied to a result file by a claims checker.", warn=True) + '</section>')
 
 
+def replay_body():
+    return (tiles([("Engine vs exchange book", "0 / 25.3M", "mismatches across Cython, reference and an independent dict book, 5 test days"),
+                   ("Best strategy, tight names", "-13 ticks", "per 1,000 s episode; PPO -21, A-S -36; nothing profitable"),
+                   ("Queue cost, tight names", "0.62", "fills under exact FIFO vs optimistic touch model; I predicted under 0.5"),
+                   ("Missed predictions", "4 of 12", "plus one undefined; all kept in the write-up"),
+                   ("Claims verified", "112/112", "numbers checked against result files")]) + '''
+<section><h2>What it is</h2><div class="prose"><p>LOBReplay replays Nasdaq TotalView-ITCH order flow (7 days, 5 tickers) through the Cython matching engine from the LOBsimulator project, then through a one-share virtual market maker, to ask how much of the synthetic RL market maker's edge survives realistic queue position and latency.</p>
+<p>Hypotheses, queue models and kill criteria were written down before the experiments and amended only with dated entries. Two days were used for tuning and five for scoring.</p></div></section>
+<section><h2>Does the engine match the exchange?</h2><div class="prose"><p>On 25.3 million messages from the five test days, the Cython engine, the Python reference and an independently written dictionary book agree on the top ten levels and order counts after every message: no mismatches and no mishandled executions. About 715,000 executions went through the engine's matching path. This only exercises limit-versus-limit matching, because exchange data has no self-trade prevention, fill-or-kill or post-only cases; those are covered by unit tests and a frozen held-out case set instead.</p>
+<p>One prediction missed: I expected executions to hit the head of the queue on at least 98.5% of messages for every ticker-day. Pooled it is 99.1%, but 5 of 25 ticker-days sit between 96.9% and 97.5%.</p></div></section>
+<section><h2>Does the market maker transfer?</h2><div class="prose"><p>No strategy makes money on these names. On tight-spread stocks (AAPL, MSFT, INTC) under an exact-FIFO queue, mean marked P&amp;L per 1,000-second episode is -21 ticks for the PPO agent, -36 for Avellaneda-Stoikov and -13 for a dev-tuned inventory-skew strategy. PPO minus A-S is +14 ticks with an interval of -4 to +37, so five days cannot separate them. On wide-spread stocks (AMZN, GOOGL) PPO is worse than every baseline on every test day. Net profit per fill is negative for every strategy at zero latency, so there is no latency collapse point to report. The queue assumption moves the level, not the sign.</p></div>
+<div class="figs"><a href="@R@assets/img/lobreplay_queue_models.png" target="_blank" rel="noopener"><img src="@R@assets/img/lobreplay_queue_models.png" alt="Episode P&amp;L under five queue models" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>A bug the audit found</h2><div class="prose"><p>A blind audit, given only the code, results and hypotheses, found that quote prices were rounded asymmetrically on one-tick spreads, which made the one-tick strategies buy-biased. I withdrew the first test run, fixed it, reran the tuning and the test, and kept the superseded results in the repository. The test days were therefore scored twice, and the write-up says so.</p></div></section>
+<section><h2>Executable spec, sanitizers and execution schedules</h2><div class="prose"><p>A Quint specification of the matching rules was replayed against both engines over 240,000 transitions with no mismatches; a deliberately broken spec was caught by the replay only at that scale. An AddressSanitizer and UBSan build of the engine passed its 71 tests and 600,000 random operations. Replay timing put the Cython engine at about three times faster than the reference at the median (2.996, missing my registered threshold of 3 by a hair). Almgren-Chriss schedules replayed on the recorded book cost slightly more the more they front-load (1.09 to 1.16 bps), a small effect because the replay has no market impact.</p></div>
+<div class="figs"><a href="@R@assets/img/lobreplay_latency.png" target="_blank" rel="noopener"><img src="@R@assets/img/lobreplay_latency.png" alt="Net P&amp;L per fill against latency" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>Limits</h2>'''
+            + callout("Read this before citing the numbers", "Seven days and five large-cap tickers that share a market factor; one-share orders with no market impact and hidden liquidity ignored; PPO applied zero-shot at a volatility it was not trained for; baselines were tuned on two noisy dev days. The specification author is the engine author, so it checks consistency, not agreement with an exchange. The symbolic model check had reached depth 4 when this page was written.", warn=True) + '</section>')
+
+
 PROJECTS = [
     dict(slug="sde-risk-pipeline", title="SDE risk pipeline", kick="Stochastic control / Bayesian ML", status="Finished, negative result", repo="sde-risk-pipeline",
          blurb="Posterior drift estimates feeding a learned optimal-liquidation policy. The honest finding: the drift information does not pay for itself on real prices.",
@@ -237,6 +256,12 @@ PROJECTS = [
          search="CausalFrame: a counterfactual canary for look-ahead leakage in pandas pipelines, benchmarked on seeded mutants and an independent held-out corpus against public tools, plus a point-in-time audit of an alpha research repository.",
          lead="A leakage detector built the way I wanted other people to build backtests: hypotheses written down first, a held-out corpus, public tools as baselines, and the pre-registered result that failed left in.",
          body=causal_body),
+    dict(slug="lob-replay", title="LOBReplay", kick="Market microstructure / validation", status="Finished, negative result", repo="lob-replay",
+         blurb="Real exchange order flow replayed through the LOB engine and a market maker, to test how much of a synthetic edge survives queue position.",
+         big="No strategy profitable; engine 0 mismatches in 25.3M messages", tags=["Nasdaq ITCH", "Pre-registered", "Quint"],
+         search="LOBReplay: Nasdaq ITCH replay through a Cython limit order book engine, queue-position and latency sensitivity for a PPO market maker versus Avellaneda-Stoikov, a Quint specification, sanitizer builds and Almgren-Chriss schedule replay.",
+         lead="Verify the order-book engine against real exchange messages, then ask whether a market maker trained on synthetic flow still earns anything once queue position and latency are modelled. Pre-registered, with the missed predictions left in.",
+         body=replay_body),
     dict(slug="options-pricing", title="Options pricing", kick="Derivatives", status="Finished", repo="options-pricing",
          blurb="Black-Scholes, Monte Carlo exotics, Heston calibration and arbitrage checks on a live SPX volatility surface.",
          big="Heston via the Little Trap, Gil-Pelaez inversion", tags=["Heston", "Monte Carlo", "Implied vol"],
@@ -310,6 +335,7 @@ def home():
         ("execution-tca", "Execution TCA", "What trading costs, plus an interactive Almgren-Chriss trajectory", "Execution"),
         ("alpha-factor-research", "Alpha factor research", "Five S&amp;P 500 signals, most of which fail, with a bias audit", "Signal research"),
         ("causalframe", "CausalFrame", "Look-ahead leakage detector benchmarked against public tools, with a point-in-time audit", "Research tooling"),
+        ("lob-replay", "LOBReplay", "Real ITCH replay of the engine and a market maker: edge does not survive queue position", "Market microstructure"),
         ("options-pricing", "Options pricing", "Black-Scholes explorer, Heston calibration, arbitrage checks", "Derivatives"),
         ("quantum-stat-arb", "Quantum stat arb report", "Sourced assessment with one synthetic QUBO experiment", "Quantum"),
         ("quantum-mnist", "Data re-uploading classifier", "PennyLane circuit for MNIST; Qiskit Fall Fest first place", "Quantum"),
