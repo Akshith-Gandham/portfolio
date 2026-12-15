@@ -136,7 +136,7 @@ def tca_body():
 
 def alpha_body():
     return (tiles([("Best signal", "Reversal 1m", "IC +0.010, t = 3.71"), ("Worst signal", "Vol-adj mom.", "IC -0.015, t = -5.25"),
-                   ("IC-weighted Sharpe", "-0.23", "annual return +1.0%"), ("Bias found", "1", "full-sample IC used as weight")]) + '''
+                   ("IC-weighted Sharpe", "-0.23", "-1.61 after a 5-day purge"), ("Bias found", "1", "full-sample IC used as weight")]) + '''
 <section><h2>Signals</h2><p class="sub">Winsorized at 5/95, ranked cross-sectionally, then demeaned within GICS sector.</p>''' + figs(["alpha-ic"]) + '''
 <div class="prose"><p>Low volatility has negative IC in both bull (-0.006) and bear (-0.032) regimes, which points to crowding from smart-beta funds after 2015 more than a single-regime story.</p></div></section>
 <section><h2>Portfolios</h2>''' + figs(["alpha-sharpe", "alpha-dd"], two=True) + '''
@@ -246,9 +246,9 @@ PROJECTS = [
          body=tca_body),
     dict(slug="alpha-factor-research", title="Alpha factor research", kick="Signal research", status="Finished", repo="alpha-factor-research",
          blurb="Five equity signals on the S&amp;P 500, 2015 to 2024. Most of them fail, and the write-up says so.",
-         big="Look-ahead fix: max drawdown -97% to -43%", tags=["pandas", "Ledoit-Wolf", "Sector neutral"],
-         search="Alpha research on S&P 500 from 2015 to 2024: five sector-neutralized signals, IC-weighted combination, Ledoit-Wolf covariance and a look-ahead audit that quantifies the bias.",
-         lead="A complete signal pipeline with the uncomfortable results kept in: one signal is clearly significant, three have the wrong sign, and the combined portfolio barely breaks even.",
+         big="Edge disappears under a 5-day purge: Sharpe -0.24 to -1.61", tags=["pandas", "Ledoit-Wolf", "Sector neutral"],
+         search="Alpha research on S&P 500 from 2015 to 2024: five sector-neutralized signals, IC-weighted combination, Ledoit-Wolf covariance and a look-ahead audit; a later point-in-time check shows the combined edge disappears.",
+         lead="A complete signal pipeline with the uncomfortable results kept in: one signal is clearly significant, three have the wrong sign, and the combined portfolio's apparent edge disappears once its weights respect the 5-day label horizon.",
          body=alpha_body),
     dict(slug="causalframe", title="CausalFrame", kick="Research tooling / leakage detection", status="Finished, mixed result", repo="causalframe",
          blurb="Runtime look-ahead detector and point-in-time audit, benchmarked against public tools, with failures reported.",
