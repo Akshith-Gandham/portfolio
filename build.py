@@ -213,6 +213,24 @@ def replay_body():
             + callout("Read this before citing the numbers", "Seven days and five large-cap tickers that share a market factor; one-share orders with no market impact and hidden liquidity ignored; PPO applied zero-shot at a volatility it was not trained for; baselines were tuned on two noisy dev days. The specification author is the engine author, so it checks consistency, not agreement with an exchange. The symbolic model check found no counterexample up to depth 6, on a small instance (at most 3 resting orders), so it is a bounded result.", warn=True) + '</section>')
 
 
+def attention_body():
+    return (tiles([("Norm vs direction", "+6.1 pts", "restoring the early norm raises accuracy [5.6, 6.8]; the direction effect is -1.3 pts; 40 fresh seeds"),
+                   ("Threshold check", "within 0.5%", "derived feasibility threshold vs LP boundaries; all six 99% intervals include 0"),
+                   ("Label-free rescaling", "+8.5 pts", "vs +8.9 for a validation-selected scale; worsens log loss at strong signal"),
+                   ("Order book", "3 of 6", "pre-specified baseline predictions held; the per-ticker prior removed most of the apparent gain"),
+                   ("Claims verified", "1719/1719", "numbers checked against result files")]) + '''
+<section><h2>What it is</h2><div class="prose"><p>A study of when optimization pushes one-layer softmax attention to be more concentrated than the data justify, in a Gaussian planted-token model with weak signal and few samples. It asks three things: when does a max-margin token selector exist, what does the growing norm of the attention vector do to test accuracy, and does the same effect show up in Nasdaq order-book data.</p>
+<p>Predictions, thresholds and kill criteria were written to a version-controlled log before each run and amended only with dated entries. The log has no outside timestamp. Misses are kept: 7 of 9, 4 of 4, 7 of 7, 4 of 5, 7 of 8 and 3 of 6 predictions held across the six studies.</p></div></section>
+<section><h2>Norm, not direction</h2><div class="prose"><p>At signal strength 2, restoring the early-training norm onto the late-training direction raises test accuracy by 6.1 points (99% interval 5.6 to 6.8, all 40 seeds), while the direction effect is -1.3 points [-2.1, -0.5]. Population accuracy depends on the attention vector only through its norm and two components, which gives a first-order criterion: more concentration helps only if the key direction is positively aligned. A label-free rescaling rule gains 8.5 points against 8.9 for a validation-tuned scale, but worsens log loss at strong signal, so it is an accuracy rule, not a calibration rule.</p></div>
+<div class="figs two"><a href="@R@assets/img/am_fig4_direction_norm.png" target="_blank" rel="noopener"><img src="@R@assets/img/am_fig4_direction_norm.png" alt="Direction versus norm intervention" loading="lazy" style="width:100%"></a><a href="@R@assets/img/am_fig5_concentration.png" target="_blank" rel="noopener"><img src="@R@assets/img/am_fig5_concentration.png" alt="Optimal concentration" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>A feasibility threshold</h2><div class="prose"><p>With a nonzero signal, I derived the sample-size threshold at which the max-margin selector exists using the Convex Gaussian Min-Max Theorem. Fresh linear-programming scans in two cells at three dimensions agree with it within 0.5%, and every 99% interval includes zero. Two cells only, and the proof was checked by me and one reader, not refereed. A finite-dimension correction I proposed was refuted by my own pre-registered check.</p></div>
+<div class="figs"><a href="@R@assets/img/am_fig1_phase.png" target="_blank" rel="noopener"><img src="@R@assets/img/am_fig1_phase.png" alt="Feasibility boundary" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>Order books, and a baseline that was too weak</h2><div class="prose"><p>On Nasdaq ITCH snapshots for five tickers, the first version appeared to show that a last-snapshot model and then window history beat a class prior. A review pointed out that the prior was pooled over tickers. Adding a per-ticker prior removed nearly all of the last-snapshot model's gain (0.062 of 0.068 nats at 16 messages). History still beat the per-ticker prior at 16 messages (a plain window mean about 0.044 nats, attention about 0.051), but not at longer horizons, and the margin over a spread-adjusted prior touches zero. Position-only attention matches content attention, so this is recent-activity pooling, not content selection.</p></div>
+<div class="figs"><a href="@R@assets/img/am_fig6_order_book.png" target="_blank" rel="noopener"><img src="@R@assets/img/am_fig6_order_book.png" alt="Order-book results" loading="lazy" style="width:100%"></a></div></section>
+<section><h2>Limits</h2>'''
+            + callout("Read this before citing the numbers", "A synthetic one-layer model with a fixed head and one planted token; nothing here is a statement about trained transformers on real data. The order-book study is exploratory because its test days had been inspected before, and its 25 ticker-days share five calendar days, so intervals are probably too narrow. No trading result or profitability is claimed. The threshold proof has not been refereed. The closest prior work I found (Barnfield, Cui and Lu) studies a different object, and I claim no priority.", warn=True) + "</section>")
+
+
 PROJECTS = [
     dict(slug="sde-risk-pipeline", title="SDE risk pipeline", kick="Stochastic control / Bayesian ML", status="Finished, negative result", repo="sde-risk-pipeline",
          blurb="Posterior drift estimates feeding a learned optimal-liquidation policy. The honest finding: the drift information does not pay for itself on real prices.",
@@ -262,6 +280,12 @@ PROJECTS = [
          search="LOBReplay: Nasdaq ITCH replay through a Cython limit order book engine, queue-position and latency sensitivity for a PPO market maker versus Avellaneda-Stoikov, a Quint specification, sanitizer builds and Almgren-Chriss schedule replay.",
          lead="Verify the order-book engine against real exchange messages, then ask whether a market maker trained on synthetic flow still earns anything once queue position and latency are modelled. Pre-registered, with the missed predictions left in.",
          body=replay_body),
+    dict(slug="attention-margin", title="Attention under weak signals", kick="Statistical learning / microstructure", status="Finished, mixed result", repo="attention-margin",
+         blurb="When does optimization drive attention past the statistically optimal concentration? A derived threshold, a paired norm-versus-direction test, and an order-book check.",
+         big="Norm effect +6.1 pts [5.6, 6.8]; direction -1.3", tags=["CGMT", "Pre-specified", "Nasdaq ITCH"],
+         search="Attention under weak signals: a derived feasibility threshold for max-margin token selection, a paired norm versus direction decomposition of late-training degradation, an optimal concentration rule, and an order-book application with per-ticker baselines.",
+         lead="One-layer softmax attention in a noisy planted-token model: when a max-margin selector exists, why late training hurts mostly through the norm, and what survives on real order-book data once the baseline is made honest.",
+         body=attention_body),
     dict(slug="options-pricing", title="Options pricing", kick="Derivatives", status="Finished", repo="options-pricing",
          blurb="Black-Scholes, Monte Carlo exotics, Heston calibration and arbitrage checks on a live SPX volatility surface.",
          big="Heston via the Little Trap, Gil-Pelaez inversion", tags=["Heston", "Monte Carlo", "Implied vol"],
@@ -336,6 +360,7 @@ def home():
         ("alpha-factor-research", "Alpha factor research", "Five S&amp;P 500 signals, most of which fail, with a bias audit", "Signal research"),
         ("causalframe", "CausalFrame", "Look-ahead leakage detector benchmarked against public tools, with a point-in-time audit", "Research tooling"),
         ("lob-replay", "LOBReplay", "Real ITCH replay of the engine and a market maker: edge does not survive queue position", "Market microstructure"),
+        ("attention-margin", "Attention under weak signals", "Derived threshold, norm-versus-direction test and an order-book check with honest baselines", "Statistical learning"),
         ("options-pricing", "Options pricing", "Black-Scholes explorer, Heston calibration, arbitrage checks", "Derivatives"),
         ("quantum-stat-arb", "Quantum stat arb report", "Sourced assessment with one synthetic QUBO experiment", "Quantum"),
         ("quantum-mnist", "Data re-uploading classifier", "PennyLane circuit for MNIST; Qiskit Fall Fest first place", "Quantum"),
